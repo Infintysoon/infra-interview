@@ -27,7 +27,10 @@ livenessProbe:
   periodSeconds: 10
   failureThreshold: 3
 
+databaseSecret:
+  name: db-credentials
+  key: DB_PASSWORD
+
 env:
   DB_HOST: "postgres"
-  DB_PASSWORD: "postgres"
   PORT: "8080"

@@ -46,3 +46,8 @@ spec:
             - name: {{ $key }}
               value: {{ $value | quote }}
             {{- end }}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.databaseSecret.name | quote }}
+                  key: {{ .Values.databaseSecret.key | quote }}

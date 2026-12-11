@@ -51,6 +51,35 @@ jobs:
             --namespace "$NAMESPACE" \
             get secret ghcr-secret
 
+      - name: Synchronize database credentials from Vault
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          DB_PASSWORD=$(kubectl --context "$KUBE_CONTEXT" \
+            --namespace "$NAMESPACE" \
+            exec vault-0 -- \
+            env VAULT_TOKEN=root vault kv get \
+            -field=password secret/db-credentials)
+
+          if [[ -z "$DB_PASSWORD" ]]; then
+            echo "ERROR: Database password retrieved from Vault is empty."
+            exit 1
+          fi
+
+          echo "::add-mask::$DB_PASSWORD"
+
+          kubectl --context "$KUBE_CONTEXT" \
+            --namespace "$NAMESPACE" \
+            create secret generic db-credentials \
+            --from-literal=DB_PASSWORD="$DB_PASSWORD" \
+            --dry-run=client -o yaml | \
+          kubectl --context "$KUBE_CONTEXT" apply -f -
+
+          unset DB_PASSWORD
+
+          echo "Database credentials synchronized successfully."
+
       - name: Deploy and validate applications
         shell: bash
         run: |
