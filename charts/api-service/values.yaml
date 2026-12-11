@@ -3,11 +3,29 @@ replicaCount: 2
 image:
   repository: api-service
   tag: latest
-  pullPolicy: Never  # Using local images for interview
+  pullPolicy: Never
+
+imagePullSecrets: []
 
 service:
   type: ClusterIP
   port: 8080
+
+readinessProbe:
+  httpGet:
+    path: /orders
+    port: 8080
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+livenessProbe:
+  tcpSocket:
+    port: 8080
+  initialDelaySeconds: 15
+  periodSeconds: 10
+  failureThreshold: 3
 
 env:
   DB_HOST: "postgres"

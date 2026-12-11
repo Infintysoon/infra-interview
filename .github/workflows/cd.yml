@@ -1,0 +1,84 @@
+name: CD - Deploy Applications
+
+on:
+  workflow_run:
+    workflows: ["CI - Build and Publish"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: interview-test-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Kubernetes
+
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.event != 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+
+    runs-on: [self-hosted, linux, interview-deploy]
+    timeout-minutes: 30
+
+    environment: sandbox
+
+    env:
+      KUBE_CONTEXT: colima-dfns-interview
+      NAMESPACE: interview-test
+      IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
+
+    steps:
+      - name: Checkout successfully built commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Verify Kubernetes connectivity
+        run: |
+          kubectl --context "$KUBE_CONTEXT" \
+            get namespace "$NAMESPACE"
+
+      - name: Verify registry credentials
+        run: |
+          kubectl --context "$KUBE_CONTEXT" \
+            --namespace "$NAMESPACE" \
+            get secret ghcr-secret
+
+      - name: Deploy and validate applications
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          IMAGE_REGISTRY="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+
+          for service in api-service inventory-service; do
+            echo "Deploying $service:$IMAGE_TAG"
+
+            helm upgrade --install "$service" "charts/$service" \
+              --kube-context "$KUBE_CONTEXT" \
+              --namespace "$NAMESPACE" \
+              --set-string image.repository="$IMAGE_REGISTRY/$service" \
+              --set-string image.tag="$IMAGE_TAG" \
+              --set image.pullPolicy=IfNotPresent \
+              --set 'imagePullSecrets[0].name=ghcr-secret' \
+              --rollback-on-failure \
+              --wait \
+              --timeout 300s
+          done
+
+      - name: Display deployment status
+        run: |
+          helm list \
+            --kube-context "$KUBE_CONTEXT" \
+            --namespace "$NAMESPACE"
+
+          kubectl --context "$KUBE_CONTEXT" \
+            --namespace "$NAMESPACE" \
+            get deployments,pods
