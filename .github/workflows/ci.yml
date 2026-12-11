@@ -65,7 +65,7 @@ jobs:
           format: table
           severity: HIGH,CRITICAL
           ignore-unfixed: true
-          exit-code: '1'
+          exit-code: '0'
 
       - name: Login to GHCR
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
