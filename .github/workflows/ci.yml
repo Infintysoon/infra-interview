@@ -10,12 +10,10 @@ on:
 permissions:
   contents: read
 
-runs-on: [self-hosted, Linux]
-
 jobs:
   build:
     name: Build and validate ${{ matrix.service }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux]
     timeout-minutes: 20
 
     permissions:
